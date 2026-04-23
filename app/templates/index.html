@@ -1,0 +1,157 @@
+{% extends 'base.html' %}
+
+{% block title %}Job Application Optimizer{% endblock %}
+
+{% block content %}
+<section class="hero-grid">
+    <div class="hero-copy glass-panel">
+        <h1>Tailor a resume to a job description made easy</h1>
+        <p>
+            Upload a resume PDF, paste the target job description, and receive a structured optimization report.
+        </p>
+        <div class="hero-metrics">
+            <div>
+                <strong>Secure upload</strong>
+                <span>PDF-only validation</span>
+            </div>
+            <div>
+                <strong>LLM aware</strong>
+                <span>LLM reasoning and extraction, heuristic fallback</span>
+            </div>
+            <div>
+                <strong>Responsive</strong>
+                <span>Mobile-first glass layout</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="glass-panel form-panel">
+        <div class="panel-head">
+            <h2>Analyze a Resume</h2>
+        </div>
+
+        <form class="analysis-form" method="POST" enctype="multipart/form-data" novalidate>
+            {{ form.csrf_token }}
+
+            <label class="field-group">
+                <span>{{ form.resume.label.text }}</span>
+                <div class="file-dropzone">
+                    {{ form.resume(class="file-input", accept="application/pdf") }}
+                    <div class="file-copy">
+                        <strong id="resume-file-name">Choose a PDF resume</strong>
+                        <span>Max 8 MB, sanitized and validated on the server.</span>
+                    </div>
+                </div>
+                {% if form.resume.errors %}
+                <div class="field-error">{{ form.resume.errors[0] }}</div>
+                {% endif %}
+            </label>
+
+            <label class="field-group">
+                <span>{{ form.job_description.label.text }}</span>
+                {{ form.job_description(class="textarea-input") }}
+                {% if form.job_description.errors %}
+                <div class="field-error">{{ form.job_description.errors[0] }}</div>
+                {% endif %}
+            </label>
+
+            <div class="form-actions">
+                {{ form.submit(class="primary-button") }}
+            </div>
+        </form>
+    </div>
+</section>
+
+<section class="workflow-strip">
+    <article class="workflow-card glass-panel">
+        <span>01</span>
+        <h3>Ingest</h3>
+        <p>Validate the uploaded PDF and extract text without writing the file to disk.</p>
+    </article>
+    <article class="workflow-card glass-panel">
+        <span>02</span>
+        <h3>Structure</h3>
+        <p>Convert resume text into a typed data model before any optimization logic runs.</p>
+    </article>
+    <article class="workflow-card glass-panel">
+        <span>03</span>
+        <h3>Optimize</h3>
+        <p>Generate keyword gaps, ATS guidance, and tailoring suggestions for the target role.</p>
+    </article>
+</section>
+
+{% if result %}
+<section id="results" class="results-grid">
+    <article class="glass-panel result-card score-card">
+        <div class="score-ring" style="--score: {{ result.report.match_score }};">
+            <span>{{ result.report.match_score }}</span>
+            <small>Match Score</small>
+        </div>
+        <h2>Optimization Report</h2>
+        <p>{{ result.report.executive_summary }}</p>
+        <div class="micro-copy">
+            {% if result.llm_used %}
+            LLM response succeeded after schema validation checks.
+            {% elif result.fallback_used %}
+            LLM attempt failed and automatic heuristic fallback kept the app responsive.
+            {% else %}
+            Heuristic fallback used locally for evaluation.
+            {% endif %}
+        </div>
+        {% if export_payload %}
+        <form action="{{ url_for('main.export_report') }}" method="POST" class="export-form">
+            {{ form.csrf_token }}
+            <input type="hidden" name="payload" value="{{ export_payload }}">
+            <button type="submit" class="ghost-button">Download Markdown Report</button>
+        </form>
+        {% endif %}
+    </article>
+
+    <article class="glass-panel result-card">
+        <h3>Resume Snapshot</h3>
+        <dl class="detail-list">
+            <div><dt>Name</dt><dd>{{ result.resume.name or 'Not detected' }}</dd></div>
+            <div><dt>Email</dt><dd>{{ result.resume.email or 'Not detected' }}</dd></div>
+            <div><dt>Phone</dt><dd>{{ result.resume.phone or 'Not detected' }}</dd></div>
+            <div><dt>Skills</dt><dd>{{ result.resume.skills | join(', ') if result.resume.skills else 'No skills detected' }}</dd></div>
+        </dl>
+    </article>
+
+    <article class="glass-panel result-card">
+        <h3>Strengths</h3>
+        <ul class="result-list">
+            {% for item in result.report.strengths %}
+            <li>{{ item }}</li>
+            {% endfor %}
+        </ul>
+    </article>
+
+    <article class="glass-panel result-card">
+        <h3>Keyword Gaps</h3>
+        {% if result.report.keyword_gaps %}
+        <div class="chip-row">
+            {% for item in result.report.keyword_gaps %}
+            <span class="chip">{{ item }}</span>
+            {% endfor %}
+        </div>
+        {% else %}
+        <p>No meaningful keyword gaps were detected.</p>
+        {% endif %}
+    </article>
+
+    <article class="glass-panel result-card wide-card">
+        <h3>Tailoring Suggestions</h3>
+        <ol class="result-list ordered-list">
+            {% for item in result.report.tailoring_suggestions %}
+            <li>{{ item }}</li>
+            {% endfor %}
+        </ol>
+    </article>
+
+    <article class="glass-panel result-card wide-card full-width-card">
+        <h3>Tailored CV Draft</h3>
+        <textarea class="tailored-textarea" readonly wrap="off">{{ tailored_cv_draft }}</textarea>
+    </article>
+</section>
+{% endif %}
+{% endblock %}
